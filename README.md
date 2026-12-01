@@ -1,12 +1,5 @@
 # IoT-Enabled Autonomous Smart Energy Meter
 
-**Application ID:** `VK26-IITH-SC-0318`  
-**Competition:** Vishwakarma Awards 2026–27 (Maker Bhavan Foundation)  
-**Theme:** Theme 6 — Sustainable Cities (*Smart Urban Infrastructure & Asset Tracking*)  
-**Applicant:** Haniiska A — SRM Easwari Engineering College, Chennai  
-
----
-
 ## Codebase Overview
 
 This repository contains the working embedded firmware and live Web Serial portal for the **Smart Energy Meter** prototype.
