@@ -1,0 +1,1294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TNEB Smart Energy Meter • Consumer Portal & Billing System</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- QRCode.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Canvas Confetti CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    @keyframes pulse-glow {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.85; transform: scale(1.015); }
+    }
+    .pulse-card { animation: pulse-glow 2s infinite ease-in-out; }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased flex flex-col selection:bg-indigo-500 selection:text-white">
+
+  <!-- TOP NAVIGATION / HEADER -->
+  <header class="border-b border-slate-800 bg-slate-900/95 backdrop-blur-md sticky top-0 z-40 shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-24 flex items-center justify-between">
+      <!-- Left: TNEB Branding & Consumer Details -->
+      <div class="flex items-center space-x-4">
+        <div class="h-14 w-14 rounded-2xl bg-gradient-to-tr from-amber-500 via-orange-500 to-yellow-400 flex items-center justify-center shadow-xl shadow-amber-500/25 ring-2 ring-amber-400/30">
+          <svg class="w-8 h-8 text-slate-950" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h1 class="text-lg sm:text-2xl font-black text-white tracking-tight">
+              TNEB Smart Energy Meter Portal
+            </h1>
+            <span class="inline-flex text-xs font-bold px-2.5 py-1 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              TAMIL NADU ELECTRICITY BOARD
+            </span>
+          </div>
+          <p class="text-sm text-slate-300 font-medium mt-0.5">
+            Consumer Service No: <span class="text-indigo-300 font-mono font-bold text-base">04-209-188-74</span> • Domestic LT-1A Tariff • Chennai North Circle
+          </p>
+        </div>
+      </div>
+
+      <!-- Right: Connection & Safety Relay Status -->
+      <div class="flex items-center gap-3">
+        <!-- Live USB Serial Connect Button & Live Telemetry Ticker -->
+        <div class="flex flex-col items-end">
+          <button id="btnUsbSerial" onclick="connectUSBSerial()" class="flex items-center gap-2.5 text-sm font-bold px-5 py-3 rounded-xl transition-all border border-indigo-500/40 hover:border-indigo-400 bg-indigo-500/20 text-indigo-200 hover:text-white shadow-md hover:shadow-indigo-500/25">
+            <span id="usbDot" class="w-3 h-3 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="usbText">Connect Meter (COM12)</span>
+          </button>
+          <div class="flex items-center gap-1.5 mt-1 font-mono text-[11px] text-slate-400">
+            <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-ping"></span>
+            <span id="rawSerialTicker" class="text-indigo-300 font-semibold truncate max-w-[260px]">COM12 Ready</span>
+          </div>
+        </div>
+
+        <!-- Relay Power Status Badge -->
+        <div id="relayBadge" class="hidden sm:flex items-center gap-2.5 text-sm font-bold px-4 py-3 rounded-xl border border-emerald-500/40 bg-emerald-500/15 text-emerald-400">
+          <span class="w-3 h-3 rounded-full bg-emerald-400"></span>
+          <span>MAIN POWER: ACTIVE</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN DASHBOARD CONTENT -->
+  <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- TOP ALERT BANNER: Live Appliance Root-Cause Audit -->
+    <div id="auditBanner" class="p-6 rounded-2xl border border-slate-800 bg-gradient-to-r from-slate-900 via-slate-900 to-indigo-950/40 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-xl">
+      <div class="flex items-start md:items-center gap-4">
+        <span class="text-4xl p-3.5 rounded-2xl bg-slate-800/90 text-slate-300 shadow-inner" id="bannerIcon">🌱</span>
+        <div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400 font-mono">LIVE APPLIANCE SENSING</span>
+            <span id="bannerBadge" class="px-3 py-1 rounded-full text-xs font-mono bg-slate-800 text-slate-400 border border-slate-700 font-bold">STANDBY / NO LOAD</span>
+          </div>
+          <p id="auditBannerText" class="text-base sm:text-lg font-bold text-slate-100 mt-1">
+            Active Device: <span class="text-amber-300 font-extrabold" id="bannerAppliance">No Active Load (0 Watts)</span>
+          </p>
+          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+            Turn on the fan to see real-time current detection, active wattage, and TNEB units!
+          </p>
+        </div>
+      </div>
+      
+      <!-- Quick Consumer Insights -->
+      <div class="flex items-center gap-4 font-mono text-xs sm:text-sm text-slate-300 bg-slate-950/80 p-4 rounded-xl border border-slate-800 shadow-inner">
+        <div>
+          <span class="text-xs text-slate-400 block uppercase font-sans font-semibold">Real-Time Draw:</span>
+          <span id="bannerBillImpact" class="text-emerald-400 font-extrabold text-base">0.00 Amps • 0 W</span>
+        </div>
+        <div class="border-l border-slate-800 pl-4">
+          <span class="text-xs text-slate-400 block uppercase font-sans font-semibold">Estimated Run Cost:</span>
+          <span id="bannerCostRate" class="text-cyan-300 font-extrabold text-base">₹ 0.00 / hour</span>
+        </div>
+      </div>
+    </div>
+
+        <!-- METRICS GRID (Pure English, Large Clear Typography, Starts at 0.00) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      
+      <!-- Card 1: Live Power Draw -->
+      <div class="bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800/90 rounded-2xl p-6 shadow-xl relative overflow-hidden group hover:border-indigo-500/40 transition-all">
+        <div class="flex items-center justify-between text-sm font-semibold">
+          <span class="text-slate-300 flex items-center gap-2">
+            <span class="text-lg">⚡</span> <span class="font-bold">Live Power Draw</span>
+          </span>
+          <span id="cardPowerBadge" class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 font-bold border border-slate-700 font-mono">STANDBY</span>
+        </div>
+        <div class="mt-4 flex items-baseline gap-2">
+          <span id="valPower" class="text-4xl sm:text-5xl font-black text-white font-mono tracking-tight">0</span>
+          <span class="text-base font-bold text-slate-400">Watts (W)</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-1.5">Instantaneous electrical power consumed</p>
+        <div class="mt-4 flex items-center justify-between text-xs sm:text-sm text-slate-400 border-t border-slate-800/80 pt-3 font-mono">
+          <span>Grid Voltage:</span>
+          <span class="text-slate-200 font-bold text-sm"><span id="valVoltage">230.0</span> V</span>
+        </div>
+      </div>
+
+      <!-- Card 2: Current Flow -->
+      <div class="bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800/90 rounded-2xl p-6 shadow-xl relative overflow-hidden group hover:border-indigo-500/40 transition-all">
+        <div class="flex items-center justify-between text-sm font-semibold">
+          <span class="text-slate-300 flex items-center gap-2">
+            <span class="text-lg">🔌</span> <span class="font-bold">Current Flow</span>
+          </span>
+          <span class="text-xs px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 font-bold border border-indigo-500/30 font-mono">LIVE SENSOR</span>
+        </div>
+        <div class="mt-4 flex items-baseline gap-2">
+          <span id="valCurrent" class="text-4xl sm:text-5xl font-black text-indigo-400 font-mono tracking-tight">0.00</span>
+          <span class="text-base font-bold text-slate-400">Amperes (A)</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-1.5">Electric current entering household</p>
+        <div class="mt-4 flex items-center justify-between text-xs sm:text-sm text-slate-400 border-t border-slate-800/80 pt-3 font-mono">
+          <span>Power Factor:</span>
+          <span class="text-indigo-300 font-bold text-sm" id="valPF">0.98 PF</span>
+        </div>
+      </div>
+
+      <!-- Card 3: Total Monthly Units (Starts at 0.00) -->
+      <div class="bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800/90 rounded-2xl p-6 shadow-xl relative overflow-hidden group hover:border-amber-500/40 transition-all">
+        <div class="flex items-center justify-between text-sm font-semibold">
+          <span class="text-slate-300 flex items-center gap-2">
+            <span class="text-lg">📊</span> <span class="font-bold">Monthly Energy</span>
+          </span>
+          <div class="flex items-center gap-2">
+            <button onclick="resetUnitsToZero()" title="Click to zero units immediately" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 font-mono transition-all">🔄 Zero (0.00)</button>
+            <span id="cardUnitsSlabBadge" class="text-xs px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 font-bold border border-emerald-500/30 font-mono">SLAB 1 (FREE)</span>
+          </div>
+        </div>
+        <div class="mt-4 flex items-baseline gap-2">
+          <span id="valUnits" class="text-4xl sm:text-5xl font-black text-amber-300 font-mono tracking-tight">0.00</span>
+          <span class="text-base font-bold text-slate-400">kWh (Units)</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-1.5">Cumulative billing electricity units</p>
+        <div class="mt-4 flex items-center justify-between text-xs sm:text-sm text-slate-400 border-t border-slate-800/80 pt-3 font-mono">
+          <span>Govt Subsidy:</span>
+          <span class="text-emerald-400 font-bold text-sm">100 Units FREE</span>
+        </div>
+      </div>
+
+      <!-- Card 4: Current TNEB Bill (Starts at Rs. 0.00) -->
+      <div class="bg-gradient-to-br from-emerald-950/40 via-slate-900 to-slate-950 border border-emerald-500/40 rounded-2xl p-6 shadow-xl relative overflow-hidden group hover:border-emerald-500/60 transition-all">
+        <div class="flex items-center justify-between text-sm font-semibold">
+          <span class="text-emerald-300 flex items-center gap-2">
+            <span class="text-lg">💳</span> <span class="font-bold">Current Bill Due</span>
+          </span>
+          <span id="cardBillStatusBadge" class="text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/40 font-mono">₹ 0.00 DUE</span>
+        </div>
+        <div class="mt-4 flex items-baseline gap-2">
+          <span id="valBill" class="text-4xl sm:text-5xl font-black text-emerald-400 font-mono tracking-tight">₹ 0.00</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-1.5">Official TNEB progressive tariff charge</p>
+        <div class="mt-4 flex items-center justify-between text-xs sm:text-sm text-slate-400 border-t border-slate-800/80 pt-3 font-mono">
+          <span>Due Status:</span>
+          <span class="text-emerald-400 font-bold text-sm" id="cardDueStatus">Day 1-5 (No Fine)</span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- MIDDLE SECTION: LIVE GRAPH & FULL HOUSEHOLD APPLIANCE ECOSYSTEM -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+      <!-- Live Power Graph (2 Columns) -->
+      <div class="lg:col-span-2 bg-slate-900/80 border border-slate-800/90 rounded-2xl p-5 flex flex-col justify-between space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+              <span>⚡</span>
+              Live Real-Time Household Power Telemetry
+            </h2>
+            <p class="text-xs text-slate-400">Main incoming phase line sampled continuously via PZEM-004T</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1.5"></span>
+              Live Stream (1 Hz)
+            </span>
+          </div>
+        </div>
+
+        <!-- Chart Canvas Container -->
+        <div class="w-full h-64 relative">
+          <canvas id="powerChart"></canvas>
+        </div>
+
+        <!-- Household Load Signature Footnote -->
+        <div class="flex flex-wrap items-center justify-between text-xs text-slate-400 border-t border-slate-800/80 pt-3 gap-2">
+          <span class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+            Monitors: Plug Points • TV • Ceiling Fans • Lighting • Refrigerator • Water Pump • AC • Geyser
+          </span>
+          <span class="font-mono text-slate-500">ARM Cortex-M33 @ 78MHz</span>
+        </div>
+      </div>
+
+      <!-- Autonomous NILM Whole-House Load Auditor (1 Column) -->
+      <div class="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-5 flex flex-col justify-between space-y-3">
+        <div>
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+              <span>🏠</span>
+              Whole-House Appliance Tree
+            </h2>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">HARDWARE SENSING</span>
+          </div>
+          <p class="text-xs text-slate-400 mt-1">Single CT clamp on main board identifies any active device:</p>
+        </div>
+
+        <!-- 8 Full Household Appliance Classes (All start in IDLE) -->
+        <div class="space-y-2 max-h-[360px] overflow-y-auto pr-1 scrollbar-thin" id="applianceCardsContainer">
+          
+          <!-- Class 0: Plug Points & Standby -->
+          <div id="cardClass0" class="flex items-center justify-between p-2.5 rounded-xl border border-slate-800 bg-slate-950/60 transition-all">
+            <div class="flex items-center gap-2.5">
+              <span class="text-lg">🔌</span>
+              <div>
+                <p class="text-xs font-semibold text-slate-300">Plug Points & Standby</p>
+                <p class="text-[10px] text-slate-500 font-mono">Mobile charger, Wi-Fi router (&lt; 30W • ~0.1A)</p>
+              </div>
+            </div>
+            <span id="badgeClass0" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-800 text-slate-500 font-mono">IDLE</span>
+          </div>
+
+          <!-- Class 1: Smart TV & Entertainment -->
+          <div id="cardClass1" class="flex items-center justify-between p-2.5 rounded-xl border border-slate-800 bg-slate-950/60 transition-all">
+            <div class="flex items-center gap-2.5">
+              <span class="text-lg">📺</span>
+              <div>
+                <p class="text-xs font-semibold text-slate-300">Smart TV & Entertainment</p>
+                <p class="text-[10px] text-slate-500 font-mono">55" 4K TV + Soundbar (100W - 140W • ~0.55A)</p>
+              </div>
+            </div>
+            <span id="badgeClass1" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-800 text-slate-500 font-mono">IDLE</span>
+          </div>
+
+          <!-- Class 2: Ceiling Fans -->
+          <div id="cardClass2" class="flex items-center justify-between p-2.5 rounded-xl border border-slate-800 bg-slate-950/60 transition-all">
+            <div class="flex items-center gap-2.5">
+              <span class="text-lg">🌀</span>
+              <div>
+                <p class="text-xs font-semibold text-slate-300">Ceiling Fans (Inductive Motor)</p>
+                <p class="text-[10px] text-slate-500 font-mono">Living room fan (75W • ~0.33A • PF 0.72)</p>
+              </div>
+            </div>
+            <span id="badgeClass2" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-800 text-slate-500 font-mono">IDLE</span>
+          </div>
+
+          <!-- Class 3: Home Lighting -->
+          <div id="cardClass3" class="flex items-center justify-between p-2.5 rounded-xl border border-slate-800 bg-slate-950/60 transition-all">
+            <div class="flex items-center gap-2.5">
+              <span class="text-lg">💡</span>
+              <div>
+                <p class="text-xs font-semibold text-slate-300">Home Lighting (LED / Bulbs)</p>
+                <p class="text-[10px] text-slate-500 font-mono">Tube lights, bulbs (40W - 100W • PF ~ 1.0)</p>
+              </div>
+            </div>
+            <span id="badgeClass3" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-800 text-slate-500 font-mono">IDLE</span>
+          </div>
+
+          <!-- Class 4: Refrigerator (Double Door) -->
+          <div id="cardClass4" class="flex items-center justify-between p-2.5 rounded-xl border border-slate-800 bg-slate-950/60 transition-all">
+            <div class="flex items-center gap-2.5">
+              <span class="text-lg">🧊</span>
+              <div>
+                <p class="text-xs font-semibold text-slate-300">Refrigerator (Fridge Compressor)</p>
+                <p class="text-[10px] text-slate-500 font-mono">Cyclic 20m On/Off (180W - 280W • ~1.1A)</p>
+              </div>
+            </div>
+            <span id="badgeClass4" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-800 text-slate-500 font-mono">IDLE</span>
+          </div>
+
+          <!-- Class 5: Water Pump Motor -->
+          <div id="cardClass5" class="flex items-center justify-between p-2.5 rounded-xl border border-slate-800 bg-slate-950/60 transition-all">
+            <div class="flex items-center gap-2.5">
+              <span class="text-lg">💧</span>
+              <div>
+                <p class="text-xs font-semibold text-slate-300">Water Pump Motor (1 HP)</p>
+                <p class="text-[10px] text-slate-500 font-mono">Overhead tank pump (750W • ~3.3A • Heavy kick)</p>
+              </div>
+            </div>
+            <span id="badgeClass5" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-800 text-slate-500 font-mono">IDLE</span>
+          </div>
+
+          <!-- Class 6: 1.5 Ton Inverter AC -->
+          <div id="cardClass6" class="flex items-center justify-between p-2.5 rounded-xl border border-slate-800 bg-slate-950/60 transition-all">
+            <div class="flex items-center gap-2.5">
+              <span class="text-lg">❄️</span>
+              <div>
+                <p class="text-xs font-semibold text-slate-300">1.5 Ton Inverter AC (HVAC)</p>
+                <p class="text-[10px] text-slate-500 font-mono">Bedroom air conditioner (1400W - 1700W • ~6.8A)</p>
+              </div>
+            </div>
+            <span id="badgeClass6" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-800 text-slate-500 font-mono">IDLE</span>
+          </div>
+
+          <!-- Class 7: Water Geyser / Heater -->
+          <div id="cardClass7" class="flex items-center justify-between p-2.5 rounded-xl border border-slate-800 bg-slate-950/60 transition-all">
+            <div class="flex items-center gap-2.5">
+              <span class="text-lg">🚿</span>
+              <div>
+                <p class="text-xs font-semibold text-slate-300">Water Geyser / Iron Box</p>
+                <p class="text-[10px] text-slate-500 font-mono">Bathroom geyser (2000W • ~8.7A • Pure Resistive)</p>
+              </div>
+            </div>
+            <span id="badgeClass7" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-800 text-slate-500 font-mono">IDLE</span>
+          </div>
+
+        </div>
+
+        <!-- NILM Principle Status -->
+        <div class="border-t border-slate-800/80 pt-2.5 text-[11px] text-slate-400 leading-tight">
+          <span class="text-slate-300 font-bold font-mono">Status:</span> When a real load is applied or BGM220 USB is connected, the matched appliance automatically activates.
+        </div>
+      </div>
+
+    </div>
+
+    <!-- BOTTOM SECTION: TNEB TARIFF & BILLING ENGINE -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+      <!-- TNEB Slab Structure (1 Column) -->
+      <div class="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-5 space-y-3">
+        <h2 class="text-sm font-bold text-white flex items-center gap-2">
+          <span>🏛️</span>
+          TNEB Domestic Tariff Slabs
+        </h2>
+        <p class="text-xs text-slate-400">Official Tamil Nadu Domestic Residential Tariff (LT-1A):</p>
+        
+        <div class="space-y-2 text-xs font-mono">
+          <div id="slabRow1" class="flex justify-between p-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 transition-all">
+            <span>0 – 100 Units</span>
+            <span id="slabRate1" class="font-bold">FREE (₹0.00)</span>
+          </div>
+          <div id="slabRow2" class="flex justify-between p-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 transition-all">
+            <span>101 – 200 Units</span>
+            <span id="slabRate2" class="font-bold">₹ 2.25 / unit</span>
+          </div>
+          <div id="slabRow3" class="flex justify-between p-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 transition-all">
+            <span>201 – 400 Units</span>
+            <span id="slabRate3" class="font-bold">₹ 4.50 / unit</span>
+          </div>
+          <div id="slabRow4" class="flex justify-between p-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 transition-all">
+            <span>401 – 500 Units</span>
+            <span id="slabRate4" class="font-bold">₹ 6.00 / unit</span>
+          </div>
+          <div id="slabRow5" class="flex justify-between p-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 transition-all">
+            <span>501+ Units</span>
+            <span id="slabRate5" class="font-bold">₹ 8.00 / unit</span>
+          </div>
+        </div>
+
+        <!-- Dynamic Live TNEB Calculation Math Breakdown (Starts at 0.00) -->
+        <div class="mt-3 p-3 rounded-xl bg-slate-950/80 border border-indigo-500/30 font-mono text-[11px] space-y-1.5 shadow-inner">
+          <div class="flex justify-between text-slate-400">
+            <span>Cumulative Energy:</span>
+            <span id="liveUnitsText" class="text-white font-bold">0.000 kWh</span>
+          </div>
+          <div class="flex justify-between text-slate-400">
+            <span>1. Raw Energy Value (@ ₹2.25/U):</span>
+            <span id="liveRawCost" class="text-amber-300 font-bold">₹ 0.00</span>
+          </div>
+          <div class="flex justify-between text-slate-400">
+            <span>2. Govt 100U Free Subsidy:</span>
+            <span id="liveSubsidyValue" class="text-emerald-400 font-bold">- ₹ 0.00 (100% Free)</span>
+          </div>
+          <div class="flex justify-between text-slate-400">
+            <span>3. Billable Units:</span>
+            <span id="liveBillableUnits" class="text-slate-400 font-bold">0.00 kWh (Within Free 100 U)</span>
+          </div>
+          <div class="flex justify-between text-slate-400">
+            <span>⚡ Active Load Cost:</span>
+            <span id="liveRunCost" class="text-slate-400 font-bold">₹ 0.00 / hour</span>
+          </div>
+          <div class="border-t border-slate-800 pt-1.5 flex justify-between items-center text-white">
+            <span class="font-bold text-xs">Total Net Due to TNEB:</span>
+            <span id="liveNetBill" class="text-emerald-400 text-base font-black font-mono">₹ 0.00</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Panel: Generate Bill & Power Cut (2 Columns) -->
+      <div class="lg:col-span-2 bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/40 border border-slate-800/90 rounded-2xl p-6 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-xs font-semibold uppercase tracking-wider text-indigo-400 font-mono">Automated Cloud Billing Engine</span>
+              <h3 class="text-lg font-bold text-white mt-0.5">Automated Month-End Meter Reading & Instant Payment</h3>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-mono bg-indigo-500/10 border border-indigo-500/20 text-indigo-300">
+              Consumer No: 04-209-188-74
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 mt-2 leading-relaxed">
+            Eliminates physical TNEB meter reading visits! When billing day arrives, the BGM220 sends cumulative energy reading, the engine calculates exact slab charges, flags spike root cause, and generates instant UPI payment.
+          </p>
+        </div>
+
+        
+        <!-- TNEB Monthly Billing Cycle & Due Date Simulator (Day 1-5 Grace vs Day 6+ Fine) -->
+        <div class="mt-4 p-3.5 rounded-xl bg-slate-950/90 border border-slate-800/90 flex flex-wrap items-center justify-between gap-3 shadow-inner">
+          <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+            <span class="text-xs text-slate-400 font-mono flex items-center gap-1.5">
+              <span>📅</span> <strong>Billing Window:</strong>
+            </span>
+            <div class="inline-flex rounded-lg p-1 bg-slate-900 border border-slate-800 text-xs font-mono">
+              <button id="btnGracePeriod" onclick="setBillingWindow(3)" class="px-3 py-1.5 rounded-md transition-all bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
+                Day 1 – 5 (Grace Period - No Fine)
+              </button>
+              <button id="btnOverduePeriod" onclick="setBillingWindow(7)" class="px-3 py-1.5 rounded-md transition-all text-slate-400 hover:text-white">
+                Day 6+ (Past 5th: +₹50 Fine)
+              </button>
+            </div>
+          </div>
+          <div id="dueStatusBadge" class="text-[11px] font-mono font-bold px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span>DAY 3/5: ON-TIME PAYMENT (NO FINE)</span>
+          </div>
+        </div>
+
+        <!-- Bill Generation Actions -->
+        <div class="mt-6 flex flex-wrap items-center gap-3">
+          <!-- Button 1: Trigger Bill -->
+          <button onclick="triggerBillGeneration()" class="flex-1 min-w-[200px] flex items-center justify-center gap-2 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-semibold text-sm px-5 py-3 rounded-xl shadow-lg shadow-indigo-600/25 transition-all">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+            </svg>
+            <span id="btnTextTriggerBill">📅 Pay Bill via Google Pay / UPI</span>
+          </button>
+
+          <!-- Button 2: Simulate Overdue Power Cut -->
+          <button onclick="toggleRelayOverride()" id="btnRelayAction" class="flex items-center justify-center gap-2 bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 text-rose-400 font-semibold text-xs px-4 py-3 rounded-xl transition-all">
+            <span>⚡ Trip Relay (Simulate Overload Cut)</span>
+          </button>
+
+          <!-- Button 3: Manual Load Simulation for Viva Demonstration -->
+          <button onclick="simulateSingleLoadDemo()" class="px-4 py-3 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 transition-all text-xs font-semibold">
+            ▶️ Demo Load Step
+          </button>
+
+          <!-- Button 4: Reset / Next Month Cycle (For Testing / Viva Demo) -->
+          <button onclick="resetBillingCycle()" class="px-4 py-3 rounded-xl border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-300 transition-all text-xs font-semibold" title="Reset paid status to simulate or test bill payment again">
+            🔄 Reset Bill Cycle
+          </button>
+
+          <!-- Button 5: Demo Slab 2 (160 kWh & ₹136 Bill for Viva Exam) -->
+          <button onclick="loadSlab2Demo()" class="px-4 py-3 rounded-xl border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 transition-all text-xs font-semibold" title="Temporarily load 160 kWh to demonstrate Slab 2 & UPI payment in Viva">
+            ⚡ Demo Slab 2 (160 kWh)
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- GOOGLE PAY / UPI PAYMENT MODAL (POPUP) -->
+  <div id="paymentModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-700/80 rounded-3xl max-w-md w-full p-6 shadow-2xl relative overflow-hidden">
+      
+      <!-- Top Google Pay Branding -->
+      <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-full bg-white flex items-center justify-center shadow">
+            <span class="font-bold text-sm bg-gradient-to-r from-blue-500 via-red-500 to-yellow-500 bg-clip-text text-transparent">G</span>
+          </div>
+          <div>
+            <h4 class="text-sm font-bold text-white">Google Pay</h4>
+            <p class="text-[11px] text-slate-400">Bharat Bill Payment System (BBPS) • TNEB</p>
+          </div>
+        </div>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-white text-lg font-bold p-1">&times;</button>
+      </div>
+
+      <!-- Bill Details -->
+      <div class="py-4 space-y-3">
+        <div class="bg-slate-950/70 rounded-2xl p-4 border border-slate-800 space-y-2 text-xs">
+          <div class="flex justify-between text-slate-400">
+            <span>Biller</span>
+            <span class="text-white font-medium">TANGEDCO / TNEB Chennai</span>
+          </div>
+          <div class="flex justify-between text-slate-400">
+            <span>Consumer Number</span>
+            <span class="text-white font-mono">04-209-188-74</span>
+          </div>
+          <div class="flex justify-between text-slate-400">
+            <span>Total Units Used</span>
+            <span id="modalUnits" class="text-white font-mono font-semibold">0.00 kWh</span>
+          </div>
+          <div class="flex justify-between text-slate-400">
+            <span>Audit Status</span>
+            <span id="modalSpikeCause" class="text-emerald-400 font-semibold">Consumption within normal slab</span>
+          </div>
+          <div class="flex justify-between text-slate-400 border-t border-slate-800/80 pt-2">
+            <span>Base Energy Charges</span>
+            <span id="modalBaseAmount" class="text-white font-mono font-semibold">₹ 0.00</span>
+          </div>
+          <div class="flex justify-between text-slate-400" id="modalFineContainer">
+            <span id="modalFineLabel">Late Fee (Post 5th of Month)</span>
+            <span id="modalFineAmount" class="text-emerald-400 font-mono font-bold">₹ 0.00 (Grace Period)</span>
+          </div>
+          <div class="flex justify-between text-slate-300 border-t border-slate-800 pt-2 font-semibold items-center">
+            <span class="text-sm">Total Net Amount Due</span>
+            <span id="modalAmount" class="text-2xl text-emerald-400 font-mono font-black">₹ 0.00</span>
+          </div>
+        </div>
+
+        <!-- Dynamic QR Code Container -->
+        <div class="flex flex-col items-center justify-center p-3 bg-white rounded-2xl">
+          <div id="qrcode" class="p-1"></div>
+          <p class="text-[10px] text-slate-600 font-medium mt-1">Scan using any UPI App (GPay / PhonePe / Paytm)</p>
+        </div>
+      </div>
+
+      <!-- Modal Payment Action Buttons -->
+      <div class="space-y-2">
+        <button onclick="processGPayPayment()" id="btnPayAction" class="w-full flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm py-3.5 rounded-xl shadow-lg shadow-emerald-500/25 transition-all">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+          </svg>
+          <span id="payBtnText">Pay with Google Pay (1-Click)</span>
+        </button>
+
+        <p class="text-center text-[10px] text-slate-500">
+          🔒 256-bit Encrypted BBPS Automatic Settlement
+        </p>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- JAVASCRIPT LOGIC -->
+  <script>
+    // STRICT ZERO-LOAD INITIAL STATE: No load is active until sensed!
+    let state = {
+      voltage: 230.0,
+      current: 0.00,
+      activePower: 0,
+      powerFactor: 0.00,
+      unitsKWh: 0.00,
+      rawBGMUnits: 0.00,
+      unitOffset: 0.00,
+      baselineCalibrated: false,
+      currentBillAmount: 0.00,
+      prevMonthUnits: 115.0,
+      prevMonthBill: 33.75,
+      activeAppliance: "No Active Load / Idle (0 Watts)",
+      detectedClass: -1, // -1 means NO APPLIANCE ACTIVE!
+      relayClosed: true,
+      billingDay: 3, // Default Day 3 (within Day 1 - 5 grace period)
+      lateFee: 50.00,
+      billPaid: false,
+      paidAmount: 0.00,
+      paidTxnId: "", // TNEB Late Payment Surcharge (Rs. 50)
+      serialConnected: false
+    };
+
+    // Web Audio Sound Engine
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playBeep(freq = 800, duration = 0.08) {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function playPaymentSuccessChime() {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      playBeep(523.25, 0.12);
+      setTimeout(() => playBeep(659.25, 0.12), 120);
+      setTimeout(() => playBeep(783.99, 0.25), 240);
+      setTimeout(() => playBeep(1046.50, 0.4), 380);
+    }
+
+    // Chart.js Setup
+    const ctx = document.getElementById('powerChart').getContext('2d');
+    const powerChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: Array(25).fill(''),
+        datasets: [{
+          label: 'Total Power (Watts)',
+          data: Array(25).fill(0),
+          borderColor: '#64748b',
+          backgroundColor: 'rgba(100, 116, 139, 0.08)',
+          borderWidth: 2,
+          tension: 0.2,
+          fill: true,
+          pointRadius: 0
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { display: false },
+          y: {
+            grid: { color: 'rgba(51, 65, 85, 0.25)' },
+            ticks: { color: '#94a3b8', font: { family: 'JetBrains Mono', size: 10 } },
+            suggestedMin: 0,
+            suggestedMax: 200
+          }
+        },
+        plugins: { legend: { display: false } }
+      }
+    });
+
+    // TNEB Domestic Slab Calculation
+    function calculateTNEB(units) {
+      if (units <= 100) return 0.00;
+      else if (units <= 200) return (units - 100) * 2.25;
+      else if (units <= 400) return (100 * 2.25) + ((units - 200) * 4.50);
+      else if (units <= 500) return (100 * 2.25) + (200 * 4.50) + ((units - 400) * 6.00);
+      else return (100 * 2.25) + (200 * 4.50) + (100 * 6.00) + ((units - 500) * 8.00);
+    }
+
+    // Update UI elements from state
+    
+    function updateSlabUI(units, bill, activeWatts) {
+      // Reset all rows
+      for (let i = 1; i <= 5; i++) {
+        const row = document.getElementById(`slabRow${i}`);
+        if (row) {
+          row.className = "flex justify-between p-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-400 transition-all";
+        }
+      }
+
+      let activeRate = 0.00;
+      let billableText = "";
+
+      if (units <= 100) {
+        activeRate = 0.00;
+        const row = document.getElementById('slabRow1');
+        if (row) {
+          row.className = "flex justify-between p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/40 text-emerald-400 font-bold animate-pulse";
+          const r1 = document.getElementById('slabRate1');
+          if (r1) r1.innerText = "FREE (₹0.00) [CURRENT SLAB]";
+        }
+        billableText = "0.00 kWh (Within Free 100 U)";
+      } else if (units <= 200) {
+        activeRate = 2.25;
+        const row = document.getElementById('slabRow2');
+        if (row) {
+          row.className = "flex justify-between p-2 rounded-lg bg-amber-500/10 border border-amber-500/40 text-amber-300 font-bold shadow-lg shadow-amber-500/5";
+          const r2 = document.getElementById('slabRate2');
+          if (r2) r2.innerText = "₹ 2.25 / unit [CURRENT SLAB]";
+        }
+        const billableU = (units - 100).toFixed(2);
+        billableText = `${billableU} kWh × ₹2.25 = ₹${((units - 100) * 2.25).toFixed(2)}`;
+      } else if (units <= 400) {
+        activeRate = 4.50;
+        const row = document.getElementById('slabRow3');
+        if (row) {
+          row.className = "flex justify-between p-2 rounded-lg bg-amber-500/10 border border-amber-500/40 text-amber-300 font-bold";
+          const r3 = document.getElementById('slabRate3');
+          if (r3) r3.innerText = "₹ 4.50 / unit [CURRENT SLAB]";
+        }
+        const billableU = (units - 200).toFixed(2);
+        billableText = `100 U @ ₹2.25 + ${billableU} U @ ₹4.50`;
+      } else if (units <= 500) {
+        activeRate = 6.00;
+        const row = document.getElementById('slabRow4');
+        if (row) {
+          row.className = "flex justify-between p-2 rounded-lg bg-rose-500/10 border border-rose-500/40 text-rose-300 font-bold";
+          const r4 = document.getElementById('slabRate4');
+          if (r4) r4.innerText = "₹ 6.00 / unit [CURRENT SLAB]";
+        }
+        billableText = `Slab 1-3 + ${(units - 400).toFixed(2)} U @ ₹6.00`;
+      } else {
+        activeRate = 8.00;
+        const row = document.getElementById('slabRow5');
+        if (row) {
+          row.className = "flex justify-between p-2 rounded-lg bg-rose-500/10 border border-rose-500/40 text-rose-300 font-bold";
+          const r5 = document.getElementById('slabRate5');
+          if (r5) r5.innerText = "₹ 8.00 / unit [CURRENT SLAB]";
+        }
+        billableText = `Slab 1-4 + ${(units - 500).toFixed(2)} U @ ₹8.00`;
+      }
+
+      // Update Breakdown Box
+      const elUnits = document.getElementById('liveUnitsText');
+      if (elUnits) elUnits.innerText = (units < 10.0 ? units.toFixed(3) : units.toFixed(2)) + " kWh";
+
+      const elBillable = document.getElementById('liveBillableUnits');
+      if (elBillable) {
+        if (state.billPaid) {
+          elBillable.innerHTML = `<span class="text-emerald-400 font-bold">0.00 kWh (Bill Settled / Paid)</span>`;
+        } else {
+          elBillable.innerText = billableText;
+        }
+      }
+
+      // Raw Energy Value (@ standard tariff ₹2.25/U):
+      const rawEnergyVal = units * 2.25;
+      const elRaw = document.getElementById('liveRawCost');
+      if (elRaw) elRaw.innerText = "₹ " + rawEnergyVal.toFixed(2);
+
+      const elSub = document.getElementById('liveSubsidyValue');
+      if (elSub) {
+        if (units <= 100) {
+          elSub.innerText = "- ₹ " + rawEnergyVal.toFixed(2) + " (100% Free)";
+          elSub.className = "text-emerald-400 font-bold";
+        } else {
+          elSub.innerText = "- ₹ 225.00 (Max 100 U Free)";
+          elSub.className = "text-emerald-400 font-bold";
+        }
+      }
+
+      // STRICT USER REQUIREMENT: Total Net Due MUST BE ₹ 0.00 ONCE PAID!
+      const elNet = document.getElementById('liveNetBill');
+      if (elNet) {
+        if (state.billPaid) {
+          elNet.innerHTML = `<span class="text-emerald-400 font-black text-base font-mono">₹ 0.00</span>`;
+        } else {
+          const fine = state.billingDay > 5 ? state.lateFee : 0.00;
+          const totalNet = calculateTNEB(units) + fine;
+          elNet.innerText = "₹ " + totalNet.toFixed(2);
+        }
+      }
+
+      const elRunCost = document.getElementById('liveRunCost');
+      if (elRunCost) {
+        if (activeWatts > 0) {
+          const costPerHour = (activeWatts / 1000.0) * (activeRate > 0 ? activeRate : 2.25);
+          elRunCost.innerText = `₹ ${costPerHour.toFixed(2)} / hr (${Math.round(activeWatts)}W Load)`;
+          elRunCost.className = "text-cyan-300 font-bold";
+        } else {
+          elRunCost.innerText = "₹ 0.00 / hr (Idle / No Load)";
+          elRunCost.className = "text-slate-500 font-bold";
+        }
+      }
+    }
+
+    function updateUI() {
+      document.getElementById('valVoltage').innerText = state.voltage.toFixed(1);
+      document.getElementById('valCurrent').innerText = state.current.toFixed(2);
+      document.getElementById('valPower').innerText = Math.round(state.activePower);
+      document.getElementById('valUnits').innerText = state.unitsKWh < 10.0 ? state.unitsKWh.toFixed(3) : state.unitsKWh.toFixed(2);
+      document.getElementById('valPF').innerText = state.powerFactor.toFixed(2) + " PF";
+      
+      // Update badges on metric cards
+      const powerBadge = document.getElementById('cardPowerBadge');
+      if (powerBadge) {
+        if (state.activePower > 0) {
+          powerBadge.className = "text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/40 font-mono";
+          powerBadge.innerText = "ACTIVE LOAD";
+        } else {
+          powerBadge.className = "text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 font-bold border border-slate-700 font-mono";
+          powerBadge.innerText = "STANDBY";
+        }
+      }
+
+      const slabBadge = document.getElementById('cardUnitsSlabBadge');
+      if (slabBadge) {
+        if (state.unitsKWh <= 100) slabBadge.innerText = "SLAB 1 (FREE)";
+        else if (state.unitsKWh <= 200) slabBadge.innerText = "SLAB 2 (₹2.25)";
+        else if (state.unitsKWh <= 400) slabBadge.innerText = "SLAB 3 (₹4.50)";
+        else if (state.unitsKWh <= 500) slabBadge.innerText = "SLAB 4 (₹6.00)";
+        else slabBadge.innerText = "SLAB 5 (₹8.00)";
+      }
+
+      let baseBill = calculateTNEB(state.unitsKWh);
+      let fine = (state.billingDay > 5) ? state.lateFee : 0.00;
+      let bill = baseBill + fine;
+      state.currentBillAmount = baseBill;
+
+      // STRICT USER REQUIREMENT: ONCE PAID, NET VALUE MUST BE ₹ 0.00!
+      if (state.billPaid) {
+        document.getElementById('valBill').innerText = "₹ 0.00";
+        const badge = document.getElementById('cardBillStatusBadge');
+        if (badge) {
+          badge.className = "text-xs px-2.5 py-1 rounded-full bg-emerald-500/25 text-emerald-300 font-bold border border-emerald-500/50 font-mono";
+          badge.innerText = "PAID IN FULL";
+        }
+        const cardDue = document.getElementById('cardDueStatus');
+        if (cardDue) {
+          cardDue.className = "text-emerald-400 font-bold";
+          cardDue.innerText = "Cleared via GPay (₹0.00 Due)";
+        }
+        const btnBill = document.getElementById('btnTextTriggerBill');
+        if (btnBill) {
+          btnBill.innerText = `✔ Bill Paid: ₹ ${state.paidAmount.toFixed(2)} (Net Due: ₹ 0.00)`;
+        }
+      } else {
+        document.getElementById('valBill').innerText = "₹ " + bill.toFixed(2);
+        const badge = document.getElementById('cardBillStatusBadge');
+        if (badge) {
+          badge.className = "text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/40 font-mono";
+          badge.innerText = "₹ " + bill.toFixed(2) + " DUE";
+        }
+        const btnBill = document.getElementById('btnTextTriggerBill');
+        if (btnBill) {
+          btnBill.innerText = "Pay Bill via Google Pay / UPI";
+        }
+        const elCardDue = document.getElementById('cardDueStatus');
+        if (elCardDue) {
+          if (state.billingDay > 5) {
+            elCardDue.innerText = "Overdue (+₹50 Fine)";
+            elCardDue.className = "text-rose-400 font-bold";
+          } else {
+            elCardDue.innerText = "Day 1-5 (No Fine)";
+            elCardDue.className = "text-emerald-400 font-bold";
+          }
+        }
+      }
+
+      // SYNCHRONIZE SLAB BREAKDOWN BOX WITH REAL STATE
+      updateSlabUI(state.unitsKWh, bill, state.activePower);
+
+      // Update Detected Class in List
+      highlightApplianceCard(state.detectedClass);
+
+      // Update Audit Banner
+      if (state.activePower > 0) {
+        document.getElementById('bannerBadge').className = "px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/20 text-amber-400 border border-amber-500/30";
+        document.getElementById('bannerBadge').innerText = "LOAD ACTIVE (" + Math.round(state.activePower) + " W)";
+        document.getElementById('bannerAppliance').innerText = state.activeAppliance;
+        document.getElementById('bannerAppliance').className = "text-amber-300 font-bold";
+        document.getElementById('bannerBillImpact').innerText = state.current.toFixed(2) + " Amps • Load Drawing";
+        document.getElementById('bannerBillImpact').className = "text-amber-400 font-bold";
+        document.getElementById('bannerIcon').className = "text-2xl p-2.5 rounded-xl bg-amber-500/20 text-amber-400";
+      } else {
+        document.getElementById('bannerBadge').className = "px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-800 text-slate-400 border border-slate-700";
+        document.getElementById('bannerBadge').innerText = "NO LOAD ACTIVE (0 W)";
+        document.getElementById('bannerAppliance').innerText = "Idle (No appliance drawing current)";
+        document.getElementById('bannerAppliance').className = "text-slate-400 font-bold";
+        document.getElementById('bannerBillImpact').innerText = "0.00 Amps • Line Idle";
+        document.getElementById('bannerBillImpact').className = "text-emerald-400 font-bold";
+        document.getElementById('bannerIcon').className = "text-2xl p-2.5 rounded-xl bg-slate-800 text-slate-400";
+      }
+
+      // Update Chart
+      const data = powerChart.data.datasets[0].data;
+      data.shift();
+      data.push(state.activePower);
+      
+      if (state.activePower > 1000) {
+        powerChart.data.datasets[0].borderColor = '#f43f5e';
+        powerChart.data.datasets[0].backgroundColor = 'rgba(244, 63, 94, 0.15)';
+        powerChart.options.scales.y.suggestedMax = 2200;
+      } else if (state.activePower > 0) {
+        powerChart.data.datasets[0].borderColor = '#10b981';
+        powerChart.data.datasets[0].backgroundColor = 'rgba(16, 185, 129, 0.12)';
+        powerChart.options.scales.y.suggestedMax = Math.max(250, Math.round(state.activePower * 1.3));
+      } else {
+        powerChart.data.datasets[0].borderColor = '#64748b';
+        powerChart.data.datasets[0].backgroundColor = 'rgba(100, 116, 139, 0.08)';
+        powerChart.options.scales.y.suggestedMax = 150;
+      }
+      powerChart.update('none');
+    }
+
+    function highlightApplianceCard(classIdx) {
+      for (let i = 0; i <= 7; i++) {
+        const card = document.getElementById(`cardClass${i}`);
+        const badge = document.getElementById(`badgeClass${i}`);
+        if (!card || !badge) continue;
+
+        if (i === classIdx && state.relayClosed && state.activePower > 0) {
+          card.className = "flex items-center justify-between p-2.5 rounded-xl border border-amber-500/50 bg-amber-500/10 shadow-lg shadow-amber-500/10 transition-all pulse-card";
+          badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 font-mono";
+          badge.innerText = "ACTIVE";
+        } else {
+          card.className = "flex items-center justify-between p-2.5 rounded-xl border border-slate-800 bg-slate-950/60 transition-all";
+          badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-800 text-slate-500 font-mono";
+          badge.innerText = "IDLE";
+        }
+      }
+      
+      const classNames = [
+        "Plug Points", "Smart TV", "Ceiling Fan", "Lighting", 
+        "Refrigerator", "Water Pump", "1.5 Ton AC", "Geyser"
+      ];
+      const elPeak = document.getElementById('valPeak');
+      if (elPeak) {
+        elPeak.innerText = (classIdx >= 0 && state.activePower > 0) ? classNames[classIdx] : "No Load";
+      }
+    }
+
+    function updateSlabHighlights(units) {
+      for (let i = 1; i <= 5; i++) {
+        const row = document.getElementById(`slabRow${i}`);
+        if (!row) continue;
+        row.className = "flex justify-between p-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-300";
+      }
+
+      let activeRowId = 'slabRow1';
+      if (units > 500) activeRowId = 'slabRow5';
+      else if (units > 400) activeRowId = 'slabRow4';
+      else if (units > 200) activeRowId = 'slabRow3';
+      else if (units > 100) activeRowId = 'slabRow2';
+
+      const activeRow = document.getElementById(activeRowId);
+      if (activeRow) {
+        activeRow.className = "flex justify-between p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-bold";
+      }
+    }
+
+    // Manual load demo step (ONLY activates when user explicitly clicks the button)
+    const demoProfiles = [
+      { name: "Plug Points & Standby (Charger)", class: 0, power: 18, current: 0.08, pf: 0.82 },
+      { name: "Smart TV & Entertainment (55' TV)", class: 1, power: 115, current: 0.52, pf: 0.94 },
+      { name: "Ceiling Fan (Inductive Motor)", class: 2, power: 75, current: 0.33, pf: 0.72 },
+      { name: "Home Lighting (Living Room LEDs)", class: 3, power: 55, current: 0.24, pf: 0.99 },
+      { name: "Double-Door Refrigerator (Compressor)", class: 4, power: 225, current: 1.18, pf: 0.82 },
+      { name: "Water Pump Motor (1 HP Overhead)", class: 5, power: 750, current: 3.40, pf: 0.76 },
+      { name: "1.5 Ton Inverter AC (HVAC Load)", class: 6, power: 1540, current: 6.75, pf: 0.96 },
+      { name: "Water Geyser / Water Heater (Bath)", class: 7, power: 2000, current: 8.70, pf: 1.00 },
+      { name: "No Active Load / Idle (0 Watts)", class: -1, power: 0, current: 0.00, pf: 0.00 }
+    ];
+
+    let demoStepIdx = 0;
+    function simulateSingleLoadDemo() {
+      const p = demoProfiles[demoStepIdx];
+      state.activePower = p.power;
+      state.current = p.current;
+      state.powerFactor = p.pf;
+      state.activeAppliance = p.name;
+      state.detectedClass = p.class;
+      state.unitsKWh += (p.power * 0.005);
+      
+      playBeep(600, 0.08);
+      updateUI();
+
+      demoStepIdx = (demoStepIdx + 1) % demoProfiles.length;
+    }
+
+    function resetUnitsToZero() {
+      playBeep(520, 0.1);
+      state.baselineCalibrated = true;
+      state.unitOffset = state.rawBGMUnits > 0 ? state.rawBGMUnits : 160.61;
+      state.unitsKWh = 0.00;
+      state.billPaid = false;
+      sendSerialCommand('RESET');
+      updateUI();
+    }
+
+    function resetBillingCycle() {
+      playBeep(450, 0.1);
+      state.baselineCalibrated = true;
+      state.billPaid = false;
+      state.paidAmount = 0.00;
+      state.paidTxnId = "";
+      state.unitOffset = state.rawBGMUnits > 0 ? state.rawBGMUnits : 160.61;
+      state.unitsKWh = 0.00;
+      sendSerialCommand('RESET');
+      updateUI();
+    }
+
+    function loadSlab2Demo() {
+      playBeep(750, 0.12);
+      state.baselineCalibrated = true;
+      state.unitOffset = 0.00;
+      state.unitsKWh = 160.61;
+      state.billPaid = false;
+      updateUI();
+    }
+
+    function toggleRelayOverride() {
+      if (state.relayClosed) {
+        tripRelay();
+      } else {
+        restorePower();
+      }
+    }
+
+    function tripRelay() {
+      sendSerialCommand('TRIP');
+      state.relayClosed = false;
+      state.activePower = 0;
+      state.current = 0;
+      playBeep(220, 0.25);
+      
+      document.getElementById('relayBadge').className = "flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-lg border border-rose-500/40 bg-rose-500/20 text-rose-300 animate-pulse";
+      document.getElementById('relayBadge').innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span><span>RELAY TRIPPED (POWER CUT)</span>`;
+      
+      document.getElementById('btnRelayAction').innerHTML = `<span>⚡ Restore Relay (Power ON)</span>`;
+      document.getElementById('btnRelayAction').className = "flex items-center justify-center gap-2 bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/20 text-emerald-400 font-semibold text-xs px-4 py-3 rounded-xl transition-all";
+      
+      for (let i = 0; i <= 7; i++) {
+        const badge = document.getElementById(`badgeClass${i}`);
+        if (badge) {
+          badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-800 text-slate-500 font-mono";
+          badge.innerText = "CUTOFF";
+        }
+      }
+      updateUI();
+    }
+
+    function restorePower() {
+      sendSerialCommand('ARM');
+      state.relayClosed = true;
+      playBeep(650, 0.15);
+
+      document.getElementById('relayBadge').className = "flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-400";
+      document.getElementById('relayBadge').innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>RELAY: ARMED (POWER ON)</span>`;
+
+      document.getElementById('btnRelayAction').innerHTML = `<span>⚡ Trip Relay (Simulate Overload Cut)</span>`;
+      document.getElementById('btnRelayAction').className = "flex items-center justify-center gap-2 bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 text-rose-400 font-semibold text-xs px-4 py-3 rounded-xl transition-all";
+
+      updateUI();
+    }
+
+    // Modal & Payment
+    
+    function setBillingWindow(day) {
+      state.billingDay = day;
+      const isOverdue = day > 5;
+
+      const btnGrace = document.getElementById('btnGracePeriod');
+      const btnOverdue = document.getElementById('btnOverduePeriod');
+      const badge = document.getElementById('dueStatusBadge');
+
+      if (!isOverdue) {
+        // Day 1-5 Grace Period
+        btnGrace.className = "px-3 py-1.5 rounded-md transition-all bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30";
+        btnOverdue.className = "px-3 py-1.5 rounded-md transition-all text-slate-400 hover:text-white";
+        badge.className = "text-[11px] font-mono font-bold px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center gap-1.5";
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>DAY ${day}/5: ON-TIME (NO FINE)</span>`;
+      } else {
+        // Day 6+ Overdue with Fine
+        btnOverdue.className = "px-3 py-1.5 rounded-md transition-all bg-rose-500/20 text-rose-300 font-bold border border-rose-500/30 animate-pulse";
+        btnGrace.className = "px-3 py-1.5 rounded-md transition-all text-slate-400 hover:text-white";
+        badge.className = "text-[11px] font-mono font-bold px-3 py-1.5 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 flex items-center gap-1.5 animate-pulse";
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span><span>DAY ${day}: OVERDUE (+₹50 FINE ADDED)</span>`;
+      }
+
+      updateUI();
+    }
+
+    function triggerBillGeneration() {
+      playBeep(700, 0.1);
+
+      if (state.billPaid) {
+        alert("✔ Bill for Current Cycle is ALREADY PAID IN FULL!\n\nTotal Net Due: ₹ 0.00\nTransaction ID: " + state.paidTxnId + "\nAmount Settled: ₹ " + state.paidAmount.toFixed(2));
+        return;
+      }
+
+      const isOverdue = state.billingDay > 5;
+      const baseBill = state.currentBillAmount;
+      const fine = isOverdue ? state.lateFee : 0.00;
+      const totalDue = baseBill + fine;
+
+      document.getElementById('modalUnits').innerText = state.unitsKWh.toFixed(2) + " kWh";
+      document.getElementById('modalBaseAmount').innerText = "₹ " + baseBill.toFixed(2);
+
+      const elFine = document.getElementById('modalFineAmount');
+      const elFineLabel = document.getElementById('modalFineLabel');
+      if (isOverdue) {
+        elFineLabel.innerText = "Late Payment Surcharge (Day " + state.billingDay + " - Overdue)";
+        elFine.innerText = "+ ₹ " + fine.toFixed(2);
+        elFine.className = "text-rose-400 font-mono font-bold";
+        document.getElementById('modalSpikeCause').innerHTML = `<span class="text-rose-400 font-bold">OVERDUE PAST 5TH: ₹50 Penalty Applied</span>`;
+        document.getElementById('payBtnText').innerText = `Pay ₹ ${totalDue.toFixed(2)} with Google Pay (Includes ₹50 Fine)`;
+      } else {
+        elFineLabel.innerText = "Payment Window (Day " + state.billingDay + " of 5)";
+        elFine.innerText = "₹ 0.00 (Grace Period)";
+        elFine.className = "text-emerald-400 font-mono font-bold";
+        document.getElementById('modalSpikeCause').innerText = state.activePower > 0 ? `${state.activeAppliance}` : "Normal Consumption Baseline";
+        document.getElementById('payBtnText').innerText = `Pay ₹ ${totalDue.toFixed(2)} with Google Pay (1-Click)`;
+      }
+
+      document.getElementById('modalAmount').innerText = "₹ " + totalDue.toFixed(2);
+
+      const qrContainer = document.getElementById('qrcode');
+      qrContainer.innerHTML = '';
+      const upiUrl = `upi://pay?pa=tnebbilling@sbi&pn=TNEB%20Chennai&am=${totalDue.toFixed(2)}&cu=INR&tn=Bill%2004-209-188-74`;
+
+      new QRCode(qrContainer, {
+        text: upiUrl,
+        width: 140,
+        height: 140,
+        colorDark : "#0f172a",
+        colorLight : "#ffffff",
+        correctLevel : QRCode.CorrectLevel.M
+      });
+
+      document.getElementById('paymentModal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('paymentModal').classList.add('hidden');
+    }
+
+    function processGPayPayment() {
+      const btn = document.getElementById('btnPayAction');
+      btn.disabled = true;
+      btn.innerHTML = `Processing UPI BBPS Settlement...`;
+
+      setTimeout(() => {
+        btn.disabled = false;
+        btn.innerHTML = `✓ Payment Successful!`;
+        playPaymentSuccessChime();
+
+        confetti({ particleCount: 100, spread: 80, origin: { y: 0.6 } });
+
+        // MARK BILL AS FULLY PAID & SETTLE TOTAL NET DUE TO STRICTLY ₹ 0.00!
+        state.billPaid = true;
+        const fine = state.billingDay > 5 ? state.lateFee : 0.00;
+        const paidTotal = state.currentBillAmount + fine;
+        state.paidAmount = paidTotal;
+        state.paidTxnId = "UPI/TNEB/" + Math.floor(10000000 + Math.random() * 90000000);
+        
+        // Reset current cycle due to strictly 0.00!
+        state.currentBillAmount = 0.00;
+
+        // Immediately update all dashboard UI cards to show ₹ 0.00
+        updateUI();
+
+        setTimeout(() => {
+          closeModal();
+          restorePower();
+          alert("🎉 Payment of ₹ " + state.paidAmount.toFixed(2) + " Successful!\n\nReceipt: " + state.paidTxnId + "\nTotal Net Due: ₹ 0.00 (PAID IN FULL)");
+          btn.innerHTML = `Pay with Google Pay (1-Click)`;
+        }, 900);
+      }, 1200);
+    }
+
+    async function sendSerialCommand(cmd) {
+      if (serialPort && serialPort.writable) {
+        try {
+          const encoder = new TextEncoder();
+          const writer = serialPort.writable.getWriter();
+          await writer.write(encoder.encode(cmd + "\n"));
+          writer.releaseLock();
+          console.log("Sent command to BGM220:", cmd);
+        } catch (err) {
+          console.warn("Serial write error:", err);
+        }
+      }
+    }
+
+    async function connectUSBSerial() {
+      if (!navigator.serial) {
+        alert("Web Serial API is not supported in this browser. Please open in Google Chrome or Microsoft Edge!");
+        return;
+      }
+      try {
+        
+        serialPort = await navigator.serial.requestPort();
+        await serialPort.open({ baudRate: 115200 });
+
+        state.serialConnected = true;
+        document.getElementById('usbDot').className = "w-2 h-2 rounded-full bg-emerald-400 animate-ping";
+        document.getElementById('usbText').innerText = "BGM220 COM12: STREAMING LIVE";
+        
+        readSerialStream();
+      } catch (err) {
+        console.warn("Serial connection canceled or busy:", err);
+      }
+    }
+
+    async function readSerialStream() {
+      const textDecoder = new TextDecoderStream();
+      serialPort.readable.pipeTo(textDecoder.writable);
+      const reader = textDecoder.readable.getReader();
+      let buffer = "";
+
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (value) {
+            buffer += value;
+            let lines = buffer.split("\n");
+            buffer = lines.pop();
+            for (let line of lines) {
+              try {
+                parseFirmwareLine(line.trim());
+              } catch (parseErr) {
+                console.warn("Telemetry line parse error:", parseErr);
+              }
+            }
+          }
+        }
+      } catch (e) {
+        console.error("Serial read error:", e);
+      }
+    }
+
+    function parseFirmwareLine(line) {
+      if (!line) return;
+      console.log("[BGM220 RX]:", line);
+      const ticker = document.getElementById('rawSerialTicker');
+      if (ticker && (line.includes("Current") || line.includes("Active") || line.includes("Meter") || line.includes("WARNING") || line.includes("DETECT") || line.includes("Relay"))) {
+        ticker.innerText = line;
+      }
+
+      if (line.includes("Grid Voltage")) {
+        const match = line.match(/([\d\.]+)\s*V/);
+        if (match) state.voltage = parseFloat(match[1]);
+      } else if (line.includes("Current Draw")) {
+        const match = line.match(/([\d\.]+)\s*A/);
+        if (match) state.current = parseFloat(match[1]);
+      } else if (line.includes("Active Power")) {
+        const match = line.match(/([\d\.]+)\s*W/);
+        if (match) state.activePower = parseFloat(match[1]);
+      } else if (line.includes("Consumed Units")) {
+        const match = line.match(/([\d\.]+)\s*kWh/);
+        if (match) {
+          const rawUnits = parseFloat(match[1]);
+          state.rawBGMUnits = rawUnits;
+          
+          // AUTO-ZERO INITIAL READING:
+          // If BGM220 sends an older test value (> 1.0 kWh), auto-calibrate baseline to 0.00 kWh!
+          if (!state.baselineCalibrated) {
+            state.unitOffset = rawUnits;
+            state.baselineCalibrated = true;
+            console.log("[AUTO-ZERO]: Calibrated initial baseline to 0.00 kWh (Offset:", rawUnits, ")");
+          }
+          state.unitsKWh = Math.max(0.00, parseFloat((state.rawBGMUnits - state.unitOffset).toFixed(4)));
+        }
+      } else if (line.includes("Active Appliance")) {
+        if (line.includes("LINE DISCONNECTED") || line.includes("TRIPPED")) {
+          tripRelay();
+        } else if (line.includes("No Load") || line.includes("0 W") || state.activePower < 1.0) {
+          state.detectedClass = -1;
+          state.activeAppliance = "No Load / Standby (0 W)";
+        } else if (line.includes("Bulb") || line.includes("Light")) {
+          state.detectedClass = 3; state.activeAppliance = "Home Lighting (LED / Bulbs)";
+        } else if (line.includes("Fan")) {
+          state.detectedClass = 2; state.activeAppliance = "Ceiling Fan (Inductive Motor)";
+        } else if (line.includes("TV")) {
+          state.detectedClass = 1; state.activeAppliance = "Smart TV & Entertainment";
+        } else if (line.includes("Fridge") || line.includes("Refrigerator")) {
+          state.detectedClass = 4; state.activeAppliance = "Double-Door Refrigerator (Compressor Active)";
+        } else if (line.includes("Pump")) {
+          state.detectedClass = 5; state.activeAppliance = "Water Pump Motor (1 HP)";
+        } else if (line.includes("AC") || line.includes("Inverter")) {
+          state.detectedClass = 6; state.activeAppliance = "1.5 Ton Inverter AC (HVAC)";
+        } else if (line.includes("Geyser") || line.includes("Heater")) {
+          state.detectedClass = 7; state.activeAppliance = "Water Geyser / Water Heater";
+        } else {
+          state.detectedClass = 0; state.activeAppliance = "Plug Points & Standby";
+        }
+      } else if (line.includes("TRIP ACTIVATED") || line.includes("RELAY TRIPPED") || line.includes("OVERLOAD DETECTED") || line.includes("LINE DISCONNECTED")) {
+        tripRelay();
+      } else if (line.includes("RELAY RESTORED") || line.includes("POWER ARMED") || line.includes("ARMED (Normal Supply Active)")) {
+        if (!state.relayClosed) {
+          restorePower();
+        }
+      }
+      updateUI();
+    }
+
+    // Initial setup: STRICT ZERO LOAD
+    updateUI();
+  </script>
+</body>
+</html>
